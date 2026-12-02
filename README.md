@@ -1,4 +1,4 @@
-# 把一台 VPS 变成代理节点 —— 通用部署 SOP
+# 把一台 VPS 变成代理节点：通用部署 SOP
 
 > 面向执行者（人或 AI agent）。按顺序做，每步都有验证命令；验证不过就停下看第 11 节，不要靠猜。
 > 全流程约 20 分钟。本文以 **Debian 12 + sing-box 1.14.7** 为基准，Ubuntu 22.04/24.04 同样适用。
@@ -15,8 +15,8 @@
 | **这台机现在跑着什么？** | 已有 nginx/宝塔/面板占着 443 的话，必须先处理端口冲突（见 2.5） |
 
 **默认推荐（90% 场景适用）**：
-- 主用 **VLESS + Vision + REALITY**（TCP 443）—— 免证书、抗主动探测、客户端覆盖最广
-- 备用 **Hysteria2**（UDP 443，需域名证书）—— 丢包线路上表现最好
+- 主用 **VLESS + Vision + REALITY**（TCP 443）：免证书、抗主动探测、客户端覆盖最广
+- 备用 **Hysteria2**（UDP 443，需域名证书）：丢包线路上表现最好
 
 只做一个也行。**只做一个就选 REALITY**，它的适用面最广。
 
@@ -68,7 +68,7 @@ sysctl --system
 sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc
 ```
 
-若不生效（多半是 OpenVZ/LXC 或第三方内核），说明 `tcp_bbr` 模块缺失，跳过即可——不影响代理能用，只影响 TCP 大吞吐。
+若不生效（多半是 OpenVZ/LXC 或第三方内核），说明 `tcp_bbr` 模块缺失，跳过即可。不影响代理能用，只影响 TCP 大吞吐。
 
 ### 2.2 加 swap（内存 < 1GB 时强烈建议）
 
@@ -106,7 +106,7 @@ ufw --force enable
 ufw status verbose
 ```
 
-> **云厂商（阿里云/腾讯云/Oracle/AWS）还有一层安全组**，控制台里也要放行 443 TCP（和 UDP）。这一步经常被忘，症状是"本地连不上、服务器上看着一切正常"。
+> **云厂商（阿里云/腾讯云/Oracle/AWS）还有一层安全组**，控制台里也要放行 443 TCP（和 UDP）。这一步经常被忘，症状是“本地连不上、服务器上看着一切正常”。
 
 ### 2.5 443 端口被 nginx/宝塔占用怎么办
 
@@ -121,7 +121,7 @@ nginx -t && systemctl reload nginx || systemctl stop nginx
 #   见 nginx 官方 stream + ssl_preread 文档；能转发 REALITY，配置略复杂
 
 # 方案 C：代理换非 443 端口
-#   不推荐 —— 非 443 端口显著提高被 GFW 阻断的概率（Xray 官方原话）
+#   不推荐：非 443 端口显著提高被 GFW 阻断的概率（Xray 官方原话）
 ```
 
 **证书续期要保留 80**：Let's Encrypt 的 HTTP-01 验证走 80 端口。所以 nginx 留着监听 80 是最省事的做法，443 让给代理。
@@ -160,7 +160,7 @@ sing-box version
 ## 4. 生成凭据
 
 ```bash
-# REALITY 的 x25519 密钥对 —— 输出 PrivateKey 和 PublicKey
+# REALITY 的 x25519 密钥对，输出 PrivateKey 和 PublicKey
 sing-box generate reality-keypair
 
 # 客户端 UUID
@@ -193,7 +193,7 @@ sing-box generate rand --base64 24
 
 **四条硬规则**：
 1. 必须支持 **TLS 1.3** 和 **HTTP/2**
-2. 必须**不是你自己的域名**（借用别人的站，同 ASN 更好——官方建议）
+2. 必须**不是你自己的域名**（借用别人的站，同 ASN 更好，官方建议）
 3. **不能在国内被墙**（否则 GFW 一看 SNI 就知道异常）
 4. 站点要稳定，别选小站或经常换 CDN 的站
 
@@ -294,7 +294,7 @@ systemctl stop nginx 2>/dev/null
 ## 6. 校验 + 启动
 
 ```bash
-# 1) 语法与 schema 校验 —— 起不来先看这条的输出
+# 1) 语法与 schema 校验，起不来先看这条的输出
 sing-box check -c /etc/sing-box/config.json
 
 # 2) 启动并设开机自启
@@ -310,7 +310,7 @@ ss -tlnp | grep ':443'
 ss -ulnp | grep ':443'
 ```
 
-`sing-box check` 通过但启动立刻退出的话，看 `journalctl -u sing-box -n 50 --no-pager`——90% 是证书路径错、端口被占、或字段名写错。
+`sing-box check` 通过但启动立刻退出的话，看 `journalctl -u sing-box -n 50 --no-pager`，90% 是证书路径错、端口被占、或字段名写错。
 
 ---
 
@@ -327,9 +327,9 @@ openssl s_client -connect 127.0.0.1:443 -servername <REALITY_TARGET> -alpn h2 </
 
 **判读要点**：未通过认证的客户端，REALITY 会把整条 TLS 连接**原样转发**给 target，所以证书是目标站**自己发出来的**，不是本地伪造的。这意味着：
 
-- 正确 SNI 和错误 SNI 都会看到目标站的证书 —— 这正是伪装成功的样子，外人无法通过证书区分
+- 正确 SNI 和错误 SNI 都会看到目标站的证书，这正是伪装成功的样子，外人无法通过证书区分
 - 真正的判别标准是**证书链完整可验证**：`openssl s_client ... -verify_hostname <REALITY_TARGET>` 应输出 `Verify return code: 0 (ok)`；用错误 hostname 校验则会报 `hostname mismatch`
-- 如果 target 挂掉或不可达，你会看到握手失败/空响应 —— 那说明 target 选错了，换一个
+- 如果 target 挂掉或不可达，你会看到握手失败/空响应，那说明 target 选错了，换一个
 
 ```bash
 # 更严格的验证：链完整 + 主机名匹配
@@ -358,7 +358,7 @@ ss -ulnp | grep ':443'     # 用 Hysteria2 才需要
 
 ## 8. 端到端验证（最关键的一步）
 
-**不要**先在自己电脑上折腾客户端——先证明服务器自己连得通自己。这能一刀切开"服务器问题"和"客户端/本地网络问题"。
+**不要**先在自己电脑上折腾客户端，先证明服务器自己连得通自己。这能一刀切开“服务器问题”和“客户端/本地网络问题”。
 
 在服务器上临时起一个 sing-box 客户端，用它自己的 443 做出口：
 
